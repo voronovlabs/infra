@@ -1,0 +1,98 @@
+services:
+  caddy:
+    image: caddy:2
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /opt/n8n/Caddyfile:/etc/caddy/Caddyfile
+      - /opt/n8n/flora-site:/srv/flora-site:ro
+      - /opt/n8n/files/ai-reels/assets:/srv/ai-reels/assets:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  n8n:
+    image: n8nio/n8n:2.0.3
+    restart: always
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "false"
+      N8N_HOST: n8n.msvoronov.com
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://n8n.msvoronov.com
+      NODE_ENV: production
+      N8N_RESTRICT_FILE_ACCESS_TO: /files
+      N8N_ALLOWED_FILESYSTEM_PATHS: /files
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ANTHROPIC_MODEL: "claude-sonnet-4-20250514"
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_v2_data:/home/node/.n8n
+      - /opt/n8n/files:/files
+
+  n8n_v2:
+    image: n8nio/n8n:2.0.3
+    restart: always
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "false"
+      N8N_HOST: n8n.msvoronov.com
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: https
+      WEBHOOK_URL: https://n8n.msvoronov.com
+      NODE_ENV: production
+      N8N_RESTRICT_FILE_ACCESS_TO: /files
+      N8N_ALLOWED_FILESYSTEM_PATHS: /files
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ANTHROPIC_MODEL: "claude-sonnet-4-20250514"
+    ports:
+      - "5679:5678"
+    volumes:
+      - n8n_v2_data:/home/node/.n8n
+      - /opt/n8n/files:/files
+
+
+  flora-api:
+    command: sh -lc "pip install --no-cache-dir fastapi uvicorn pydantic psycopg2-binary && uvicorn main:app --host 0.0.0.0 --port 8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    image: python:3.11-slim
+    restart: always
+    working_dir: /app
+    env_file:
+      - .env
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - SMART_MAX_ROWS=${SMART_MAX_ROWS:-200}
+    volumes:
+      - /opt/n8n/flora-api:/app
+
+  health-api:
+    image: python:3.11-slim
+    restart: always
+    working_dir: /app
+    command: sh -lc "pip install --no-cache-dir -r requirements.txt && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:////app/bite.db
+    volumes:
+      - /opt/health/backend:/app
+
+volumes:
+  caddy_data:
+  caddy_config:
+  n8n_data:
+  n8n_v2_data:
+    external: true
+    name: n8n_v2_data
+
+

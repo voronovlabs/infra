@@ -1,0 +1,27 @@
+n8n.msvoronov.com {
+  encode zstd gzip
+
+  handle_path /ai-reels/assets/* {
+    root * /srv/ai-reels/assets
+    file_server
+  }
+
+  reverse_proxy n8n-n8n-1:5678
+}
+
+flora.msvoronov.com {
+  @api path /ask* /smart* /stats* /health*
+  reverse_proxy @api flora-api:8001
+
+  handle_path /nutrition* {
+    reverse_proxy health-api:8002
+  }
+
+  root * /srv/flora-site
+  file_server
+}
+
+skinly.msvoronov.com {
+  encode zstd gzip
+  reverse_proxy host.docker.internal:3000
+}
